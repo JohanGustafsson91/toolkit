@@ -79,6 +79,26 @@ class ParseDiff(unittest.TestCase):
         self.assertIn(("old.ts", "L", 1), lines)
         self.assertEqual(deleted, {"old.ts"})
 
+    def test_inline_code_uses_the_matching_line_in_its_diff_hunk(self):
+        snippets = {}
+        lines, deleted = build.parse_diff(GITLAB_DIFF, snippets)
+        added = {"file": "f.go", "line": 13}
+        removed = {"file": "f.go", "line": 11, "side": "L"}
+        data = {
+            "source": {"kind": "gitlab-mr", "repo": "o/r", "number": 7},
+            "sentences": [{"items": [added, removed]}],
+        }
+        items = build.with_links(data, lines, deleted, snippets)["sentences"][0]["items"]
+        rows = [
+            {"kind": " ", "line": 12, "text": "a"},
+            {"kind": "-", "line": 11, "text": "b"},
+            {"kind": "+", "line": 13, "text": "c"},
+            {"kind": "+", "line": 14, "text": "d"},
+            {"kind": " ", "line": 15, "text": "e"},
+        ]
+        self.assertEqual(items[0]["snippet"], {"rows": rows, "focus": 2})
+        self.assertEqual(items[1]["snippet"], {"rows": rows, "focus": 1})
+
 
 class Links(unittest.TestCase):
     def link(self, src, diff, file, side, line):
@@ -94,17 +114,49 @@ class Links(unittest.TestCase):
         self.assertEqual(self.link(commit, GITLAB_DIFF, "f.go", "L", 11),
                          f"https://github.com/o/r/commit/abc1234#diff-{digest}L11")
 
-    def test_gitlab_uses_old_number_except_for_added_lines(self):
-        src = {"kind": "gitlab-mr", "repo": "g/sub/p", "number": 3}
-        base = "https://gitlab.com/g/sub/p/-/merge_requests/3/diffs#line_" + hashlib.sha1(b"f.go").hexdigest()[:9]
-        self.assertEqual(self.link(src, GITLAB_DIFF, "f.go", "R", 12), base + "_10")   # context
-        self.assertEqual(self.link(src, GITLAB_DIFF, "f.go", "L", 11), base + "_11")   # removed
-        self.assertEqual(self.link(src, GITLAB_DIFF, "f.go", "R", 13), base + "_A13")  # added
-        self.assertEqual(self.link(src, GITLAB_DIFF, "f.go", "R", 15), base + "_12")   # context after
+    def test_gitlab_mr_selects_the_file_and_uses_both_diff_positions(self):
+        src = {"kind": "gitlab-mr", "host": "gitlab.example.com", "repo": "g/sub/p", "number": 3}
+        digest = hashlib.sha1(b"f.go").hexdigest()
+        base = (
+            "https://gitlab.example.com/g/sub/p/-/merge_requests/3/diffs"
+            f"?rapid_diffs_disabled=true&file={digest}#{digest}"
+        )
+        self.assertEqual(self.link(src, GITLAB_DIFF, "f.go", "R", 12), base + "_10_12")
+        self.assertEqual(self.link(src, GITLAB_DIFF, "f.go", "L", 11), base + "_11_13")
+        self.assertEqual(self.link(src, GITLAB_DIFF, "f.go", "R", 13), base + "_12_13")
+        self.assertEqual(self.link(src, GITLAB_DIFF, "f.go", "R", 15), base + "_12_15")
+
+    def test_gitlab_mr_uses_zero_as_the_old_position_for_a_new_file(self):
+        src = {"kind": "gitlab-mr", "repo": "g/p", "number": 3}
+        digest = hashlib.sha1("src/ny fil.ts".encode()).hexdigest()
+        self.assertEqual(
+            self.link(src, ODD_NAMES_DIFF, "src/ny fil.ts", "R", 2),
+            f"https://gitlab.com/g/p/-/merge_requests/3/diffs?rapid_diffs_disabled=true&file={digest}#{digest}_0_2",
+        )
 
     def test_gitlab_file_hash_matches_gitlab_com(self):
         # Read from a real gitlab.com MR page (gitlab-org/cli!4388).
         self.assertEqual(hashlib.sha1(b"docs/source/dependency-firewall/_index.md").hexdigest()[:9], "66300a8c1")
+
+    def test_gitlab_commit_opens_the_diff_at_added_and_context_lines(self):
+        src = {"kind": "gitlab-commit", "host": "gitlab.example.com", "repo": "g/sub/p",
+               "commit": "abc1234"}
+        digest = hashlib.sha1(b"f.go").hexdigest()[:9]
+        base = f"https://gitlab.example.com/g/sub/p/-/commit/abc1234?file_path=f.go#line_{digest}"
+        self.assertEqual(self.link(src, GITLAB_DIFF, "f.go", "R", 13), base + "_A13")
+        self.assertEqual(self.link(src, GITLAB_DIFF, "f.go", "R", 15), base + "_12")
+
+    def test_gitlab_commit_opens_the_diff_at_a_deleted_line(self):
+        src = {"kind": "gitlab-commit", "repo": "g/p", "commit": "abc1234"}
+        digest = hashlib.sha1(b"old.ts").hexdigest()[:9]
+        self.assertEqual(self.link(src, ODD_NAMES_DIFF, "old.ts", "L", 1),
+                         f"https://gitlab.com/g/p/-/commit/abc1234?file_path=old.ts#line_{digest}_1")
+
+    def test_gitlab_commit_encodes_file_path_as_one_query_value(self):
+        src = {"kind": "gitlab-commit", "repo": "g/p", "commit": "abc1234"}
+        digest = hashlib.sha1("src/ny fil.ts".encode()).hexdigest()[:9]
+        self.assertEqual(self.link(src, ODD_NAMES_DIFF, "src/ny fil.ts", "R", 2),
+                         f"https://gitlab.com/g/p/-/commit/abc1234?file_path=src%2Fny%20fil.ts#line_{digest}_A2")
 
     def test_local_copies_an_escaped_nvim_command_and_skips_deleted_files(self):
         src = {"kind": "local", "root": "/r/my repo"}

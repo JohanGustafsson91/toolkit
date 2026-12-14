@@ -1,6 +1,6 @@
 ---
 name: pr-review
-description: Gör en ändring möjlig att förstå på en halv minut – en GitHub-PR, en GitLab-MR, en commit eller lokala ändringar som inte är committade eller pushade. Skriver PR:en som ett kort stycke där varje mening är en sak PR:en gör och problem är inbakade med ⚠; klickar man på en mening ser man signaturerna bakom den, och klickar man på en signatur ser man 1–3 meningar om vad den gör, hur det var förut och hur det är nu, och vilket kantfall som spelar roll. Varje signatur länkar till exakt fil och rad: i PR:ens, MR:ens eller committens diffvy på GitHub/GitLab, eller, för lokala ändringar, ett kopierbart `:e +rad fil`-kommando för Neovim. Sidan är smal nog att ligga i ett eget fönster bredvid. Använd när användaren vill reviewa, granska, förstå, skumma eller sätta sig in i en pull request, merge request, commit, diff, branch eller sina egna ocommittade ändringar, när de klistrar in en diff eller PR-länk, eller frågar "kan du kolla den här PR:en", även om ordet review inte nämns.
+description: Gör en ändring möjlig att förstå på en halv minut – en GitHub-PR, en GitLab-MR, en commit eller lokala ändringar som inte är committade eller pushade. Skriver PR:en som ett kort stycke där varje mening är en sak PR:en gör och problem är inbakade med ⚠; klickar man på en mening ser man signaturerna bakom den, och klickar man på en signatur ser man 2–3 meningar med kort bakgrund först, sedan ändringen och eventuella kantfall. Varje signatur visar även kodutdrag, fil och rad, med länk till GitHub eller GitLab, eller ett kopierbart `:e +rad fil`-kommando för Neovim vid lokala ändringar. Sidan anpassar bredden efter fönstret. Använd när användaren vill reviewa, granska, förstå, skumma eller sätta sig in i en pull request, merge request, commit, diff, branch eller sina egna ocommittade ändringar, när de klistrar in en diff eller PR-länk, eller frågar "kan du kolla den här PR:en", även om ordet review inte nämns.
 ---
 
 # PR på en halv minut
@@ -9,9 +9,11 @@ Granskaren vill läsa en PR som man skumläser en text: bara första meningen i 
 
 1. **Stycket**: 2–5 meningar, en per sak PR:en gör. Det som skaver är inbakat i texten med ⚠.
 2. **Skelettet**: klick på en mening visar signaturerna bakom den (funktioner, endpoints, komponenter, testnamn), med en rad när något är fel.
-3. **Förklaringen**: klick på en signatur visar 1–3 meningar text om ändringen. Ingen kod; koden läser granskaren i GitHub via länken **Öppna i PR:en**, som hoppar till rätt fil och rad.
+3. **Förklaringen**: klick på en signatur visar 2–3 meningar om ändringen. Förklaringen följs av ett kort kodutdrag med den valda raden markerad. Hela diffblocket går att fälla ut. Fil, rad och kodlänk står vid signaturen.
 
 Ditt jobb är att analysera PR:en och skriva datan. Sidan byggs av en färdig mall; skriv aldrig egen HTML. Skriv på användarens språk (oftast svenska).
+
+När du skriver på svenska, skriv på ren svenska i sammanfattningen, varningarna och förklaringarna. Använd vardagliga ord och raka meningar som en svensk kollega skulle använda. Undvik ordagranna översättningar och onödiga engelska ord. Använd etablerade facktermer där de gör texten tydligare, och återge namn och signaturer från koden exakt. Skriv till exempel ”Hämtar ordern igen vid timeout” hellre än ”Gör en retry av orderhämtningen vid timeout”.
 
 **Den viktigaste regeln: mindre är mer.** Varje ord du lägger till är ett ord granskaren måste läsa. Om du tvekar om något ska med, låt bli.
 
@@ -53,14 +55,16 @@ För varje mening, lista det som implementerar den i **exekveringsordning** (ing
 - **sig**: en rad, som en rubrik i koden: `POST /goals/weekly → setWeeklyGoal(req, res)`, `validateGoal(n: number): string | null`, `<WeeklyGoalCard />`, `test: "returns true when behind"`. Lägg till en kort parentes bara om den förklarar något icke-uppenbart: `reminderJob (kl. 20 varje dag)`.
 - **status**: `new`, `mod`, `del` eller `test`.
 - **note**: bara när det finns något att säga, en mening. `"warn": true` för verkliga problem. De flesta items ska inte ha någon note.
-- **detail**: 1–3 meningar ren text (max 70 ord): vad signaturen gör, hur det var förut och hur det är nu, och vilket kantfall som spelar roll. Skriv beteende, inte kod: "Tar klockans senaste tid om den ligger högst en minut före telefonen, annars telefonens. Förut användes alltid telefonens tid. Ett meddelande 61 s före räknas inte." Hoppa över delarna som inte finns (ny kod har inget "förut").
+- **detail**: Börja alltid med en kort bakgrundsmening för den som är ny i repot. Beskriv hur den berörda delen fungerade före ändringen. För helt ny funktionalitet, beskriv vilket behov eller flöde den hör till. För ett test, börja med beteendet som testet skyddar. Förklara sedan vad som ändras eller kontrolleras och ta med ett kantfall om det påverkar utfallet. Håll hela förklaringen till 2–3 meningar och högst 70 ord.
 - **file**: sökvägen från repots rot, exakt som i diffens `+++ b/`-rad (eller `--- a/` för borttagna filer). Gäller även `local`.
 - **line**: radnumret där beslutet fattas, hämtat från diffen: räkna från hunkens `@@ -gammal +ny @@`. Använd numret i nya filen för tillagda och oförändrade rader.
 - **side**: utelämna (= `R`, nya filen). Sätt `"L"` bara när raden är borttagen; då är `line` numret i gamla filen.
 
-Länken räknar `build.py` ut från `source`, diffen, `file`, `side` och `line`. Skriv aldrig själv några URL:er, hashar eller radpar.
+`build.py` hämtar kodutdraget från diffblocket och räknar ut länken från `source`, `file`, `side` och `line`. Använd samma rad för kodutdrag och länk. Skriv aldrig själv några URL:er, hashar eller radpar.
 
 Tester hör till meningen vars beteende de testar. Läs `references/test-checklist.md` och flagga med warn när ett test inte bevisar det det påstår; det är vanligt i AI-skriven kod.
+
+Visa varje fil i ”Övrigt, går att skumma” på en egen rad tillsammans med filens korta motivering.
 
 Kontrollera täckning: varje ändrad funktion ska höra till någon mening eller ligga i `other_files`. Det som inte passar någonstans är ofta scope creep, och det förtjänar en warn-mening.
 
@@ -77,7 +81,7 @@ Kontrollera täckning: varje ändrad funktion ska höra till någon mening eller
       "items": [
         { "status": "new", "sig": "validateGoal(n: number): string | null",
           "note": "Släpper igenom NaN.", "warn": true,
-          "detail": "Returnerar ett felmeddelande om målet ligger utanför 1–14 pass, annars null. NaN klarar båda jämförelserna och sparas därför.",
+          "detail": "Ett veckomål anger hur många träningspass användaren vill hinna med. Den nya kontrollen tillåter 1–14 pass. Om inmatningen blir NaN passerar den ändå båda gränskontrollerna och sparas.",
           "file": "src/goals/validate.ts", "line": 4 }
       ]
     }
@@ -101,7 +105,7 @@ Alla strängar är ren text, inte Markdown eller HTML.
 python <skill-katalog>/scripts/build.py data.json skum.html --diff ändring.diff
 ```
 
-`--diff` krävs: skriptet kontrollerar att varje `file`/`side`/`line` faktiskt syns i diffen och använder den för att räkna ut länken (GitLab och Neovim-kommandot behöver radpositioner som bara diffen har). Rätta och kör igen om skriptet klagar. Har användaren bara klistrat in en diff utan repo finns inget att länka till; säg det i stället för att hitta på en `source`. Leverera sedan:
+`--diff` krävs för att verifiera varje `file`/`side`/`line` och beräkna länkarna. För en GitLab-commit öppnar länken överst hela diffen. Länken vid varje signatur öppnar rätt fil och rad i commitdiffen. Fil och rad visas vid varje signatur, med det gamla radnumret för borttagna rader. Rätta och kör igen om skriptet klagar. Har användaren bara klistrat in en diff utan repo finns inget att länka till; säg det i stället för att hitta på en `source`. Leverera sedan:
 
 - **Claude Code / lokal terminal**: lägg filen utanför repot (t.ex. i `/tmp`) och öppna den i ett eget fönster bredvid GitHub, GitLab eller terminalen (`open` på macOS, `xdg-open` på Linux, `start` på Windows).
 - **Claude.ai med Artifact-verktyget**: lägg filen i `/mnt/user-data/outputs/` och publicera den.
